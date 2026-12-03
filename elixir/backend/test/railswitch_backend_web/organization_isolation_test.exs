@@ -23,9 +23,9 @@ defmodule RailswitchBackendWeb.OrganizationIsolationTest do
   require Ash.Query
 
   @create_environment_api_key """
-  mutation CreateEnvironmentApiKey($name: String!, $environmentId: ID!) {
-    createEnvironmentApiKey(input: {name: $name, environmentId: $environmentId}) {
-      result { id }
+  mutation CreateEnvironmentApiKey($name: String!, $environmentId: ID!, $type: EnvironmentApiKeyType!) {
+    createEnvironmentApiKey(input: {name: $name, environmentId: $environmentId, type: $type}) {
+      result { id type }
       metadata { plaintextApiKey }
       errors { code message fields }
     }
@@ -82,53 +82,65 @@ defmodule RailswitchBackendWeb.OrganizationIsolationTest do
     # A key resolves its organization from its environment, not from the
     # organization it was created under, so one minted across the boundary
     # would stream another organization's flag state to any SDK client.
-    test "createEnvironmentApiKey naming a foreign environment is refused", ctx do
-      conn =
-        gql(scoped_to(ctx.insider, ctx.ours), @create_environment_api_key, %{
-          "name" => "leak",
-          "environmentId" => ctx.their_environment.id
-        })
+    for type <- ["SERVER", "CLIENT"] do
+      @tag type: type
+      test "createEnvironmentApiKey naming a foreign environment is refused for a #{type} key",
+           ctx do
+        conn =
+          gql(scoped_to(ctx.insider, ctx.ours), @create_environment_api_key, %{
+            "name" => "leak",
+            "environmentId" => ctx.their_environment.id,
+            "type" => ctx.type
+          })
 
-      assert %{"data" => %{"createEnvironmentApiKey" => payload}} = json(conn)
-      assert payload["result"] == nil
+        assert %{"data" => %{"createEnvironmentApiKey" => payload}} = json(conn)
+        assert payload["result"] == nil
 
-      assert [%{"code" => "invalid_attribute", "fields" => ["environment_id"]}] =
-               payload["errors"]
+        assert [%{"code" => "invalid_attribute", "fields" => ["environment_id"]}] =
+                 payload["errors"]
 
-      assert payload["metadata"] == nil
+        assert payload["metadata"] == nil
 
-      assert EnvironmentApiKey
-             |> Ash.Query.filter(environment_id == ^ctx.their_environment.id)
-             |> Ash.read!(authorize?: false) == []
+        assert EnvironmentApiKey
+               |> Ash.Query.filter(environment_id == ^ctx.their_environment.id)
+               |> Ash.read!(authorize?: false) == []
+      end
     end
 
-    test "a key created within its own organization still works", ctx do
-      our_project = generate(FlagsGenerator.project(tenant: ctx.ours.id))
+    for {type, prefix} <- [{"SERVER", "rs_"}, {"CLIENT", "rsc_"}] do
+      @tag type: type, prefix: prefix
+      test "a #{type} key created within its own organization still works", ctx do
+        our_project = generate(FlagsGenerator.project(tenant: ctx.ours.id))
 
-      our_environment =
-        generate(FlagsGenerator.environment(tenant: ctx.ours.id, project_id: our_project.id))
+        our_environment =
+          generate(FlagsGenerator.environment(tenant: ctx.ours.id, project_id: our_project.id))
 
-      conn =
-        gql(scoped_to(ctx.insider, ctx.ours), @create_environment_api_key, %{
-          "name" => "ours",
-          "environmentId" => our_environment.id
-        })
+        conn =
+          gql(scoped_to(ctx.insider, ctx.ours), @create_environment_api_key, %{
+            "name" => "ours",
+            "environmentId" => our_environment.id,
+            "type" => ctx.type
+          })
 
-      assert %{"data" => %{"createEnvironmentApiKey" => payload}} = json(conn)
-      assert payload["errors"] == []
+        assert %{"data" => %{"createEnvironmentApiKey" => payload}} = json(conn)
+        assert payload["errors"] == []
 
-      plaintext = payload["metadata"]["plaintextApiKey"]
+        plaintext = payload["metadata"]["plaintextApiKey"]
 
-      assert {:ok, socket} =
-               Phoenix.ChannelTest.__connect__(
-                 @endpoint,
-                 SdkSocket,
-                 %{"api_key" => plaintext},
-                 []
-               )
+        assert String.starts_with?(plaintext, ctx.prefix)
+        assert payload["result"]["type"] == ctx.type
 
-      assert socket.assigns.environment_id == our_environment.id
-      assert socket.assigns.organization_id == ctx.ours.id
+        assert {:ok, socket} =
+                 Phoenix.ChannelTest.__connect__(
+                   @endpoint,
+                   SdkSocket,
+                   %{"api_key" => plaintext},
+                   []
+                 )
+
+        assert socket.assigns.environment_id == our_environment.id
+        assert socket.assigns.organization_id == ctx.ours.id
+      end
     end
   end
 
@@ -392,7 +404,8 @@ defmodule RailswitchBackendWeb.OrganizationIsolationTest do
   defp create_api_key_response(ctx, environment_id) do
     gql(scoped_to(ctx.insider, ctx.ours), @create_environment_api_key, %{
       "name" => "probe",
-      "environmentId" => environment_id
+      "environmentId" => environment_id,
+      "type" => "SERVER"
     }).resp_body
   end
 

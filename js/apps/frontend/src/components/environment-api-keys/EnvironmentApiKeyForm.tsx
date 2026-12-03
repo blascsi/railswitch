@@ -11,7 +11,15 @@ import {
 
 const environmentApiKeySchema = z.object({
   name: z.string().trim().min(1, { error: "API key must have a name" }),
+  type: z
+    .string()
+    .pipe(z.enum(["SERVER", "CLIENT"], { error: "Choose a key type" })),
 });
+
+const keyTypeOptions = [
+  { value: "SERVER", label: "Server" },
+  { value: "CLIENT", label: "Client" },
+];
 
 type EnvironmentApiKeyFormInput = z.input<typeof environmentApiKeySchema>;
 
@@ -31,7 +39,7 @@ type EnvironmentApiKeyFormProps = {
 export function EnvironmentApiKeyForm({
   submitLabel,
   isPending,
-  initialValues = { name: "" },
+  initialValues = { name: "", type: "" },
   onSubmit,
 }: EnvironmentApiKeyFormProps) {
   const form = useAppForm({
@@ -64,6 +72,16 @@ export function EnvironmentApiKeyForm({
           <form.AppField name="name">
             {(field) => (
               <field.TextInput label="Name" placeholder="Api key name..." />
+            )}
+          </form.AppField>
+          <form.AppField name="type">
+            {(field) => (
+              <field.Selector
+                label="Type"
+                placeholder="Choose a key type"
+                description="Server keys receive every flag and must stay on your servers. Client keys only receive flags marked as visible to client SDKs, so they are safe to ship in a browser or mobile app."
+                options={keyTypeOptions}
+              />
             )}
           </form.AppField>
         </FormLayout>

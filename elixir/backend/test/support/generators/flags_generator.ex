@@ -86,7 +86,10 @@ defmodule RailswitchBackend.FlagsGenerator do
       RailswitchBackend.Flags.EnvironmentApiKey,
       :create,
       [
-        defaults: [name: sequence(:flag_name, fn n -> "api_key_" <> letter_suffix(n) end)],
+        defaults: [
+          name: sequence(:flag_name, fn n -> "api_key_" <> letter_suffix(n) end),
+          type: :server
+        ],
         overrides: overrides
       ] ++ Keyword.put_new(action_opts, :authorize?, false)
     )

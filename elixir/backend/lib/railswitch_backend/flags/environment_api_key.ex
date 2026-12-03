@@ -9,6 +9,8 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKey do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
+  alias RailswitchBackend.Flags.EnvironmentApiKey.Changes.GenerateTypedApiKey
+  alias RailswitchBackend.Flags.EnvironmentApiKey.Types.ApiKeyType
   alias RailswitchBackend.Orgs.Validations.RelationshipInTenant
 
   @system_actions [:mark_as_used_now]
@@ -32,11 +34,11 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKey do
 
     create :create do
       primary? true
-      accept [:name, :environment_id]
+      accept [:name, :environment_id, :type]
 
       validate {RelationshipInTenant, relationships: [:environment]}
 
-      change {AshAuthentication.Strategy.ApiKey.GenerateApiKey, prefix: :railswitch, hash: :api_key_hash}
+      change GenerateTypedApiKey
 
       metadata :plaintext_api_key, :string do
         description "The API key in plaintext. Only available on creation."
@@ -87,6 +89,11 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKey do
     uuid_primary_key :id
 
     attribute :name, :ci_string do
+      allow_nil? false
+      public? true
+    end
+
+    attribute :type, ApiKeyType do
       allow_nil? false
       public? true
     end

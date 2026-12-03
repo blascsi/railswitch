@@ -46,7 +46,7 @@ export function CreateEnvironmentApiKeyForm({
 
   const handleSubmit = async (values: EnvironmentApiKeyFormValues) => {
     const { data, error } = await createEnvironmentApiKey({
-      input: { environmentId, name: values.name },
+      input: { environmentId, name: values.name, type: values.type },
     });
     const plaintextApiKey =
       data?.createEnvironmentApiKey.metadata?.plaintextApiKey;

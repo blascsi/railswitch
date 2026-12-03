@@ -3,6 +3,11 @@ schema {
   query: RootQueryType
 }
 
+enum EnvironmentApiKeyType {
+  CLIENT
+  SERVER
+}
+
 enum MembershipStatus {
   ACCEPTED
   DECLINED
@@ -406,12 +411,14 @@ type CreateEnvironmentApiKeyResult {
 
 input CreateEnvironmentApiKeyInput {
   name: String!
+  type: EnvironmentApiKeyType!
   environmentId: ID!
 }
 
 enum EnvironmentApiKeySortField {
   ID
   NAME
+  TYPE
   LAST_USED
   ENVIRONMENT_ID
 }
@@ -457,6 +464,19 @@ input EnvironmentApiKeyFilterLastUsed {
   isNotDistinctFrom: DateTime
 }
 
+input EnvironmentApiKeyFilterType {
+  isNil: Boolean
+  eq: EnvironmentApiKeyType
+  notEq: EnvironmentApiKeyType
+  in: [EnvironmentApiKeyType!]
+  lessThan: EnvironmentApiKeyType
+  greaterThan: EnvironmentApiKeyType
+  lessThanOrEqual: EnvironmentApiKeyType
+  greaterThanOrEqual: EnvironmentApiKeyType
+  isDistinctFrom: EnvironmentApiKeyType
+  isNotDistinctFrom: EnvironmentApiKeyType
+}
+
 input EnvironmentApiKeyFilterName {
   isNil: Boolean
   eq: String
@@ -492,6 +512,7 @@ input EnvironmentApiKeyFilterInput {
   not: [EnvironmentApiKeyFilterInput!]
   id: EnvironmentApiKeyFilterId
   name: EnvironmentApiKeyFilterName
+  type: EnvironmentApiKeyFilterType
   lastUsed: EnvironmentApiKeyFilterLastUsed
   environmentId: EnvironmentApiKeyFilterEnvironmentId
   environment: EnvironmentFilterInput
@@ -505,6 +526,7 @@ input EnvironmentApiKeySortInput {
 type EnvironmentApiKey {
   id: ID!
   name: String!
+  type: EnvironmentApiKeyType!
   lastUsed: DateTime
   environmentId: ID!
   environment: Environment!

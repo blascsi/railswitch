@@ -88,21 +88,55 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKeyTest do
       key_name = "test_key"
 
       api_key =
-        Flags.create_environment_api_key!(%{name: key_name, environment_id: ctx.environment.id},
+        Flags.create_environment_api_key!(
+          %{name: key_name, environment_id: ctx.environment.id, type: :server},
           tenant: ctx.org.id,
           actor: ctx.user
         )
 
       assert api_key.organization_id == ctx.org.id
       assert api_key.environment_id == ctx.environment.id
-      assert String.starts_with?(api_key.__metadata__.plaintext_api_key, "railswitch_")
+      assert String.starts_with?(api_key.__metadata__.plaintext_api_key, "rs_")
       assert to_string(api_key.name) == key_name
+    end
+
+    for {type, prefix} <- [server: "rs_", client: "rsc_"] do
+      @tag type: type, prefix: prefix
+      test "a #{type} key stores its type and gets the #{prefix} prefix", ctx do
+        api_key =
+          Flags.create_environment_api_key!(
+            %{name: "test_key", environment_id: ctx.environment.id, type: ctx.type},
+            tenant: ctx.org.id,
+            actor: ctx.user
+          )
+
+        assert api_key.type == ctx.type
+        assert String.starts_with?(api_key.__metadata__.plaintext_api_key, ctx.prefix)
+      end
+    end
+
+    test "a key cannot be created without a type", ctx do
+      assert {:error, %Invalid{}} =
+               Flags.create_environment_api_key(
+                 %{name: "test_key", environment_id: ctx.environment.id},
+                 tenant: ctx.org.id,
+                 actor: ctx.user
+               )
+    end
+
+    test "a key cannot be created with an unknown type", ctx do
+      assert {:error, %Invalid{}} =
+               Flags.create_environment_api_key(
+                 %{name: "test_key", environment_id: ctx.environment.id, type: :admin},
+                 tenant: ctx.org.id,
+                 actor: ctx.user
+               )
     end
 
     test "policy - an outsider is refused", ctx do
       assert {:error, %Forbidden{}} =
                Flags.create_environment_api_key(
-                 %{name: "test_key", environment_id: ctx.environment.id},
+                 %{name: "test_key", environment_id: ctx.environment.id, type: :server},
                  tenant: ctx.org.id,
                  actor: ctx.outsider
                )
@@ -111,7 +145,7 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKeyTest do
     test "policy - a request without an actor is refused", ctx do
       assert {:error, %Forbidden{}} =
                Flags.create_environment_api_key(
-                 %{name: "test_key", environment_id: ctx.environment.id},
+                 %{name: "test_key", environment_id: ctx.environment.id, type: :server},
                  tenant: ctx.org.id
                )
     end
@@ -131,7 +165,7 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKeyTest do
 
         assert {:error, %Forbidden{}} =
                  Flags.create_environment_api_key(
-                   %{name: "test_key", environment_id: ctx.environment.id},
+                   %{name: "test_key", environment_id: ctx.environment.id, type: :server},
                    tenant: ctx.org.id,
                    actor: invitee
                  )

@@ -4,6 +4,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { pixel, proportional, Table } from "@astryxdesign/core/Table";
 import { Timestamp } from "@astryxdesign/core/Timestamp";
+import { Token } from "@astryxdesign/core/Token";
 import { useState } from "react";
 
 import { graphql, readFragment, type FragmentOf } from "../../graphql/graphql";
@@ -13,6 +14,7 @@ export const environmentApiKeysTable_apiKeys = graphql(`
   fragment environmentApiKeysTable_apiKeys on EnvironmentApiKey {
     id
     name
+    type
     lastUsed
   }
 `);
@@ -20,6 +22,7 @@ export const environmentApiKeysTable_apiKeys = graphql(`
 type EnvironmentApiKeyRow = {
   id: string;
   name: string;
+  type: "SERVER" | "CLIENT";
   lastUsed: string | null;
 };
 
@@ -58,6 +61,17 @@ export function EnvironmentApiKeysTable({
               header: "Name",
               width: proportional(1),
               renderCell: (apiKey) => apiKey.name,
+            },
+            {
+              key: "type",
+              header: "Type",
+              width: pixel(120),
+              renderCell: (apiKey) =>
+                apiKey.type === "CLIENT" ? (
+                  <Token label="Client" color="green" />
+                ) : (
+                  <Token label="Server" />
+                ),
             },
             {
               key: "lastUsed",
