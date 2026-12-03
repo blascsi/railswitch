@@ -25,7 +25,9 @@ defmodule RailswitchBackendWeb.SdkSocket do
 
     case Strategy.action(strategy, :sign_in, %{api_key: api_key}) do
       {:ok, environment} ->
-        Flags.mark_environment_api_key_as_used_now(environment.__metadata__.api_key.id,
+        api_key = environment.__metadata__.api_key
+
+        Flags.mark_environment_api_key_as_used_now(api_key.id,
           tenant: environment.organization_id,
           authorize?: false
         )
@@ -34,7 +36,8 @@ defmodule RailswitchBackendWeb.SdkSocket do
          assign(socket,
            environment_id: environment.id,
            organization_id: environment.organization_id,
-           api_key_id: environment.__metadata__.api_key.id
+           api_key_id: api_key.id,
+           key_type: api_key.type
          )}
 
       {:error, _reason} ->

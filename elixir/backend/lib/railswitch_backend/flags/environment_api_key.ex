@@ -47,6 +47,7 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKey do
     end
 
     update :mark_as_used_now do
+      change filter(expr(is_nil(last_used) or last_used < ago(60, :second)))
       change atomic_update(:last_used, expr(now()))
     end
   end

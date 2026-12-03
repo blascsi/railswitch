@@ -5,15 +5,18 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKeyTest do
   use RailswitchBackend.DataCase, async: true
 
   import Ash.Generator
+  import Ecto.Query
 
   alias Ash.Error.Forbidden
   alias Ash.Error.Invalid
   alias Ash.Error.Query.NotFound
   alias RailswitchBackend.AccountsGenerator
   alias RailswitchBackend.Flags
+  alias RailswitchBackend.Flags.EnvironmentApiKey
   alias RailswitchBackend.FlagsGenerator
   alias RailswitchBackend.Orgs.Errors.NotOrganizationMember
   alias RailswitchBackend.OrgsGenerator
+  alias RailswitchBackend.Repo
 
   setup do
     user = generate(AccountsGenerator.user())
@@ -233,6 +236,25 @@ defmodule RailswitchBackend.Flags.EnvironmentApiKeyTest do
                )
 
       assert %DateTime{} = api_key.last_used
+    end
+
+    test "does not update a key used recently", ctx do
+      recent = DateTime.utc_now() |> DateTime.add(-10, :second) |> DateTime.truncate(:second)
+
+      Repo.update_all(
+        from(k in EnvironmentApiKey, where: k.id == ^ctx.api_key.id),
+        set: [last_used: recent]
+      )
+
+      Flags.mark_environment_api_key_as_used_now(ctx.api_key.id,
+        tenant: ctx.org.id,
+        authorize?: false
+      )
+
+      reloaded =
+        Ash.get!(EnvironmentApiKey, ctx.api_key.id, tenant: ctx.org.id, authorize?: false)
+
+      assert reloaded.last_used == recent
     end
 
     test "policy - a member is refused", ctx do
