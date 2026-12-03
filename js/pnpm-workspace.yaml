@@ -31,7 +31,7 @@ catalog:
   eslint-plugin-react-hooks: ^7.1.1
   eslint-plugin-unused-imports: ^4.4.1
   globals: ^17.12.0
-  gql.tada: ^1.11.3
+  gql.tada: ^1.11.6
   graphql: ^16.14.2
   jotai: ^2.20.2
   jsonc-parser: ^3.3.1
@@ -40,7 +40,7 @@ catalog:
   react: ^19.2.7
   react-dom: ^19.2.7
   react-error-boundary: ^6.1.2
-  tsdown: ^0.22.9
+  tsdown: ^0.23.8
   typescript: ~6.0.3
   typescript-eslint: ^8.70.0
   urql: ^5.0.3
@@ -52,3 +52,6 @@ catalog:
 allowBuilds:
   '@astryxdesign/cli': false
   '@astryxdesign/core': false
+peerDependencyRules:
+  allowedVersions:
+    '@stylexjs/unplugin>unplugin': '3'
