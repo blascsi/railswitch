@@ -141,6 +141,27 @@ defmodule RailswitchBackend.Flags.FlagTest do
       assert flag_environment.rules == Defaults.rules()
     end
 
+    test "a new flag is hidden from client SDKs by default", ctx do
+      flag =
+        Flags.create_flag!(%{name: "checkout", project_id: ctx.project.id},
+          tenant: ctx.org.id,
+          actor: ctx.user
+        )
+
+      assert flag.client_visible == false
+    end
+
+    test "a flag can be created visible to client SDKs", ctx do
+      flag =
+        Flags.create_flag!(
+          %{name: "checkout", project_id: ctx.project.id, client_visible: true},
+          tenant: ctx.org.id,
+          actor: ctx.user
+        )
+
+      assert flag.client_visible == true
+    end
+
     test "policy - an outsider is refused", ctx do
       assert {:error, %Forbidden{}} =
                Flags.create_flag(%{name: "checkout", project_id: ctx.project.id},
@@ -178,6 +199,62 @@ defmodule RailswitchBackend.Flags.FlagTest do
                  )
 
         assert {:ok, []} = Flags.list_flags(tenant: ctx.org.id, actor: ctx.user)
+      end
+    end
+  end
+
+  describe "update_flag" do
+    setup :with_flag
+
+    test "updates client visibility for a member", ctx do
+      assert {:ok, flag} =
+               Flags.update_flag(ctx.flag, %{client_visible: true},
+                 tenant: ctx.org.id,
+                 actor: ctx.user
+               )
+
+      assert flag.client_visible == true
+    end
+
+    test "the name cannot be changed", ctx do
+      assert {:error, %Ash.Error.Invalid{}} =
+               Flags.update_flag(ctx.flag, %{name: "renamed"},
+                 tenant: ctx.org.id,
+                 actor: ctx.user
+               )
+    end
+
+    test "policy - an outsider is refused", ctx do
+      assert {:error, %Forbidden{}} =
+               Flags.update_flag(ctx.flag, %{client_visible: true},
+                 tenant: ctx.org.id,
+                 actor: ctx.outsider
+               )
+    end
+
+    test "policy - a request without an actor is refused", ctx do
+      assert {:error, %Forbidden{}} =
+               Flags.update_flag(ctx.flag, %{client_visible: true}, tenant: ctx.org.id)
+    end
+
+    for status <- [:pending, :declined] do
+      @tag status: status
+      test "policy - a user with a #{status} membership is refused", ctx do
+        invitee = generate(AccountsGenerator.user())
+
+        generate(
+          OrgsGenerator.membership(
+            organization_id: ctx.org.id,
+            user_id: invitee.id,
+            status: ctx.status
+          )
+        )
+
+        assert {:error, %Forbidden{}} =
+                 Flags.update_flag(ctx.flag, %{client_visible: true},
+                   tenant: ctx.org.id,
+                   actor: invitee
+                 )
       end
     end
   end

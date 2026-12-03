@@ -40,7 +40,7 @@ defmodule RailswitchBackend.Flags.Flag do
     end
 
     create :create do
-      accept [:name]
+      accept [:name, :client_visible]
 
       argument :project_id, :uuid, allow_nil?: false
 
@@ -48,6 +48,11 @@ defmodule RailswitchBackend.Flags.Flag do
 
       change set_attribute(:project_id, arg(:project_id))
       change {RailswitchBackend.Flags.Changes.CreateFlagEnvironments, type: :flag}
+    end
+
+    update :update do
+      accept [:client_visible]
+      require_atomic? false
     end
   end
 
@@ -81,6 +86,12 @@ defmodule RailswitchBackend.Flags.Flag do
                   trim?: true,
                   match: RailswitchBackend.AttributeRegexes.lowercase_letters_and_underscores()
 
+      public? true
+    end
+
+    attribute :client_visible, :boolean do
+      allow_nil? false
+      default false
       public? true
     end
 

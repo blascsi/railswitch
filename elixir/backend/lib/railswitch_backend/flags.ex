@@ -34,6 +34,7 @@ defmodule RailswitchBackend.Flags do
       destroy Project, :delete_project, :destroy
 
       create Flag, :create_flag, :create
+      update Flag, :update_flag, :update
       destroy Flag, :delete_flag, :destroy
 
       create Environment, :create_environment, :create
@@ -59,6 +60,7 @@ defmodule RailswitchBackend.Flags do
       define :get_flag_by_id, action: :read, get_by: :id
       define :get_flag_by_project_and_flag_name, action: :get_by_name
       define :create_flag, action: :create
+      define :update_flag, action: :update
       define :delete_flag, action: :destroy
     end
 

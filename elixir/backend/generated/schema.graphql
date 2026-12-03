@@ -776,6 +776,19 @@ type DeleteFlagResult {
   errors: [MutationError!]!
 }
 
+"The result of the :update_flag mutation"
+type UpdateFlagResult {
+  "The successful result of the mutation"
+  result: Flag
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+input UpdateFlagInput {
+  clientVisible: Boolean
+}
+
 "The result of the :create_flag mutation"
 type CreateFlagResult {
   "The successful result of the mutation"
@@ -787,12 +800,14 @@ type CreateFlagResult {
 
 input CreateFlagInput {
   name: String!
+  clientVisible: Boolean
   projectId: ID!
 }
 
 enum FlagSortField {
   ID
   NAME
+  CLIENT_VISIBLE
   PROJECT_ID
 }
 
@@ -822,6 +837,19 @@ input FlagFilterProjectId {
   greaterThanOrEqual: ID
   isDistinctFrom: ID
   isNotDistinctFrom: ID
+}
+
+input FlagFilterClientVisible {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean!]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
 }
 
 input FlagFilterName {
@@ -859,6 +887,7 @@ input FlagFilterInput {
   not: [FlagFilterInput!]
   id: FlagFilterId
   name: FlagFilterName
+  clientVisible: FlagFilterClientVisible
   projectId: FlagFilterProjectId
   project: ProjectFilterInput
   flagEnvironments: FlagEnvironmentFilterInput
@@ -872,6 +901,7 @@ input FlagSortInput {
 type Flag {
   id: ID!
   name: String!
+  clientVisible: Boolean!
   projectId: ID!
   project: Project!
   flagEnvironments(
@@ -1240,6 +1270,8 @@ type RootMutationType {
   deleteProject(id: ID!): DeleteProjectResult!
 
   createFlag(input: CreateFlagInput!): CreateFlagResult!
+
+  updateFlag(id: ID!, input: UpdateFlagInput): UpdateFlagResult!
 
   deleteFlag(id: ID!): DeleteFlagResult!
 
