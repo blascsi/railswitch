@@ -159,6 +159,19 @@ defmodule RailswitchBackendWeb.EnvironmentChannelTest do
       assert to_string(name) == "checkout"
     end
 
+    test "pushes nothing to a server key when a flag's visibility changes", ctx do
+      flag = create_flag!(ctx, "checkout")
+      assert_push "flag_created", %{}
+
+      flag =
+        Flags.update_flag!(flag, %{client_visible: true}, tenant: ctx.org.id, actor: ctx.user)
+
+      Flags.update_flag!(flag, %{client_visible: false}, tenant: ctx.org.id, actor: ctx.user)
+
+      refute_push "flag_created", %{}
+      refute_push "flag_deleted", %{}
+    end
+
     test "does not push events from other environments", ctx do
       generate(
         FlagsGenerator.environment(
@@ -209,6 +222,43 @@ defmodule RailswitchBackendWeb.EnvironmentChannelTest do
   end
 
   describe "client keys" do
+    test "pushes flag_created with the current rules when a flag becomes visible", ctx do
+      join_as_client!(ctx)
+      flag = create_flag!(ctx, "checkout")
+
+      Flags.update_flag_environment!(
+        flag_environment!(ctx, flag),
+        %{rules: FlagsGenerator.disabled_rules()},
+        tenant: ctx.org.id,
+        actor: ctx.user
+      )
+
+      Flags.update_flag!(flag, %{client_visible: true}, tenant: ctx.org.id, actor: ctx.user)
+
+      disabled_rules = FlagsGenerator.disabled_rules()
+      assert_push "flag_created", %{flag: name, rules: ^disabled_rules}
+      assert to_string(name) == "checkout"
+    end
+
+    test "pushes flag_deleted when a flag becomes hidden", ctx do
+      join_as_client!(ctx)
+      flag = create_flag!(ctx, "checkout", %{client_visible: true})
+
+      Flags.update_flag!(flag, %{client_visible: false}, tenant: ctx.org.id, actor: ctx.user)
+
+      assert_push "flag_deleted", %{flag: name}
+      assert to_string(name) == "checkout"
+    end
+
+    test "pushes nothing when an update leaves a hidden flag hidden", ctx do
+      join_as_client!(ctx)
+      flag = create_flag!(ctx, "internal")
+
+      Flags.update_flag!(flag, %{client_visible: false}, tenant: ctx.org.id, actor: ctx.user)
+
+      refute_push "flag_deleted", %{}
+    end
+
     test "join replies with only the client-visible flags", ctx do
       create_flag!(ctx, "checkout", %{client_visible: true})
       create_flag!(ctx, "internal")
@@ -328,7 +378,11 @@ defmodule RailswitchBackendWeb.EnvironmentChannelTest do
     test "ignores internal events it does not forward", ctx do
       send(
         ctx.socket.channel_pid,
-        %Phoenix.Socket.Broadcast{topic: "flags:#{ctx.project.id}", event: "update", payload: nil}
+        %Phoenix.Socket.Broadcast{
+          topic: "flags:#{ctx.project.id}",
+          event: "unknown",
+          payload: nil
+        }
       )
 
       create_flag!(ctx, "checkout")

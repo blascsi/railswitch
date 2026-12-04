@@ -20,6 +20,7 @@ defmodule RailswitchBackendWeb.EnvironmentChannel do
 
   use RailswitchBackendWeb, :channel
 
+  alias Ash.Notifier.Notification
   alias Phoenix.Socket.Broadcast
   alias RailswitchBackend.Flags
 
@@ -71,6 +72,17 @@ defmodule RailswitchBackendWeb.EnvironmentChannel do
     {:noreply, socket}
   end
 
+  def handle_info(
+        %Broadcast{topic: "flags:" <> _, event: "update", payload: %Notification{} = notification},
+        %{assigns: %{key_type: :client}} = socket
+      ) do
+    if Ash.Changeset.changing_attribute?(notification.changeset, :client_visible) do
+      push_visibility_change(socket, notification.data)
+    end
+
+    {:noreply, socket}
+  end
+
   def handle_info(%Broadcast{topic: "environments:" <> _, event: "destroy"}, socket) do
     push(socket, "environment_deleted", %{})
     {:stop, :shutdown, socket}
@@ -99,6 +111,22 @@ defmodule RailswitchBackendWeb.EnvironmentChannel do
     ]
     |> Flags.list_flag_environments!()
     |> Map.new(fn flag_environment -> {flag_environment.flag_name, flag_environment.rules} end)
+  end
+
+  defp push_visibility_change(socket, %{client_visible: false} = flag) do
+    push(socket, "flag_deleted", %{flag: flag.name})
+  end
+
+  defp push_visibility_change(socket, %{client_visible: true} = flag) do
+    environment_id = socket.assigns.environment_id
+
+    case Enum.find(flag.flag_environments, &(&1.environment_id == environment_id)) do
+      %{rules: rules} ->
+        push(socket, "flag_created", %{flag: flag.name, rules: rules})
+
+      nil ->
+        :ok
+    end
   end
 
   defp flag_environment_filter(%{key_type: :server, environment_id: environment_id}) do

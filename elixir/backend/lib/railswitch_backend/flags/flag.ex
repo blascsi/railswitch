@@ -68,6 +68,7 @@ defmodule RailswitchBackend.Flags.Flag do
     module RailswitchBackendWeb.Endpoint
     prefix "flags"
 
+    publish :update, [:project_id], load: [flag_environments: [:environment_id, :rules]]
     publish :destroy, [:project_id]
   end
 

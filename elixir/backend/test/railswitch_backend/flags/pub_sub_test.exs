@@ -62,6 +62,7 @@ defmodule RailswitchBackend.Flags.PubSubTest do
       assert data.flag_id == flag.id
       assert data.environment_id == ctx.environment.id
       assert data.rules == Defaults.rules()
+      assert data.flag_client_visible == false
       assert to_string(data.flag_name) == "checkout"
     end
 
@@ -79,10 +80,25 @@ defmodule RailswitchBackend.Flags.PubSubTest do
       assert data.id == flag_environment.id
       assert data.rules == FlagsGenerator.disabled_rules()
       assert to_string(data.flag_name) == "checkout"
+      assert data.flag_client_visible == false
     end
   end
 
   describe "Flag publications" do
+    test "updating a flag publishes update on the project topic with flag_environments loaded",
+         ctx do
+      flag = create_flag!(ctx)
+      subscribe("flags:#{ctx.project.id}")
+
+      Flags.update_flag!(flag, %{client_visible: true}, tenant: ctx.org.id, actor: ctx.user)
+
+      assert_receive %Broadcast{event: "update", payload: %Notification{data: data}}
+      assert data.id == flag.id
+      assert data.client_visible == true
+      assert [%{environment_id: env_id}] = data.flag_environments
+      assert env_id == ctx.environment.id
+    end
+
     test "destroying a flag publishes destroy on the project topic", ctx do
       flag = create_flag!(ctx)
       subscribe("flags:#{ctx.project.id}")
