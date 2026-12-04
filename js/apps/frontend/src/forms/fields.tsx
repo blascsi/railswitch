@@ -5,6 +5,7 @@ import {
 } from "@astryxdesign/core/CheckboxInput";
 import { Selector, type SelectorProps } from "@astryxdesign/core/Selector";
 import { Stack } from "@astryxdesign/core/Stack";
+import { Switch, type SwitchProps } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea, type TextAreaProps } from "@astryxdesign/core/TextArea";
 import { TextInput, type TextInputProps } from "@astryxdesign/core/TextInput";
@@ -69,6 +70,20 @@ export function AppCheckboxInput(props: BoundProps<CheckboxInputProps>) {
       {...props}
       value={field.state.value}
       onChange={field.handleChange}
+      onBlur={field.handleBlur}
+      status={fieldErrorStatus(field.state.meta.errors)}
+    />
+  );
+}
+
+export function AppSwitch(props: BoundProps<SwitchProps>) {
+  const field = useFieldContext<boolean>();
+
+  return (
+    <Switch
+      {...props}
+      value={field.state.value}
+      onChange={(checked) => field.handleChange(checked)}
       onBlur={field.handleBlur}
       status={fieldErrorStatus(field.state.meta.errors)}
     />

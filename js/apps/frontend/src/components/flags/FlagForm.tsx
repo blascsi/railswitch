@@ -18,6 +18,7 @@ import {
 const flagSchema = z.object({
   name: lowercaseLettersAndUnderscoresSchema,
   project_id: z.uuid("Select a parent project"),
+  client_visible: z.boolean(),
 });
 
 type FlagFormInput = z.input<typeof flagSchema>;
@@ -36,7 +37,7 @@ export function FlagForm({
   projects,
   submitLabel,
   isPending,
-  initialValues = { name: "", project_id: "" },
+  initialValues = { name: "", project_id: "", client_visible: false },
   onSubmit,
 }: FlagFormProps) {
   const form = useAppForm({
@@ -75,6 +76,14 @@ export function FlagForm({
                 label="Parent project"
                 placeholder="Choose a project"
                 options={projectOptions(projects)}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="client_visible">
+            {(field) => (
+              <field.Switch
+                label="Visible to client SDKs"
+                description="Enabling this also exposes the flag for client side evaluation. Use it for flags that don't carry any secrets."
               />
             )}
           </form.AppField>

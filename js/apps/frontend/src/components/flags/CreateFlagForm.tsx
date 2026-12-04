@@ -38,6 +38,7 @@ export function CreateFlagForm({ projects }: CreateFlagFormProps) {
       input: {
         name: values.name,
         projectId: values.project_id,
+        clientVisible: values.client_visible,
       },
     });
 

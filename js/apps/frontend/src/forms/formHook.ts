@@ -3,6 +3,7 @@ import { createFormHook } from "@tanstack/react-form";
 import {
   AppCheckboxInput,
   AppSelector,
+  AppSwitch,
   AppTextArea,
   AppTextInput,
   FormError,
@@ -18,6 +19,7 @@ export const { useAppForm } = createFormHook({
     TextArea: AppTextArea,
     CheckboxInput: AppCheckboxInput,
     Selector: AppSelector,
+    Switch: AppSwitch,
   },
   formComponents: {
     FormError,

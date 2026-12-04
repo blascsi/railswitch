@@ -5,6 +5,10 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { AppIcon } from "../../../../../../../components/AppIcon";
 import {
+  FlagClientVisibilitySwitch,
+  flagClientVisibilitySwitch_flag,
+} from "../../../../../../../components/flags/FlagClientVisibilitySwitch";
+import {
   UpdateFlagForm,
   updateFlagForm_flag,
 } from "../../../../../../../components/flags/UpdateFlagForm";
@@ -25,10 +29,11 @@ const FlagUpdatePageQuery = graphql(
           name
         }
         ...updateFlagForm_flag
+        ...flagClientVisibilitySwitch_flag
       }
     }
   `,
-  [updateFlagForm_flag],
+  [updateFlagForm_flag, flagClientVisibilitySwitch_flag],
 );
 
 export const Route = createFileRoute(
@@ -87,6 +92,8 @@ function FlagUpdatePage() {
           </LinkAnchor>
         </Text>
       </Stack>
+
+      <FlagClientVisibilitySwitch key={flag.id} flag={flag} />
 
       {/* Keyed so the environment choice and unsaved rules do not follow us to
           the next flag, whose environments might be different. */}

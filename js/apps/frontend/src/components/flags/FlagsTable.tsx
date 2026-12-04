@@ -1,6 +1,7 @@
 import { Card } from "@astryxdesign/core/Card";
-import { proportional, Table } from "@astryxdesign/core/Table";
+import { pixel, proportional, Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
+import { Token } from "@astryxdesign/core/Token";
 
 import { graphql, readFragment, type FragmentOf } from "../../graphql/graphql";
 import { MonospaceToken } from "../MonospaceToken";
@@ -10,6 +11,7 @@ export const flagsTable_flags = graphql(`
   fragment flagsTable_flags on Flag {
     id
     name
+    clientVisible
     project {
       id
       name
@@ -20,6 +22,7 @@ export const flagsTable_flags = graphql(`
 type FlagRow = {
   id: string;
   name: string;
+  clientVisible: boolean;
   project: { id: string; name: string };
 };
 
@@ -63,6 +66,17 @@ export function FlagsTable({ flags }: FlagsTableProps) {
                 <MonospaceToken label={flag.project.name} />
               </LinkAnchor>
             ),
+          },
+          {
+            key: "clientVisible",
+            header: "Visibility",
+            width: pixel(140),
+            renderCell: (flag) =>
+              flag.clientVisible ? (
+                <Token label="Client & Server" color="green" />
+              ) : (
+                <Token label="Server only" />
+              ),
           },
         ]}
       />
