@@ -60,8 +60,8 @@ defmodule RailswitchBackend.Flags.FlagEnvironment do
     module RailswitchBackendWeb.Endpoint
     prefix "flag_environments"
 
-    publish :create, [:environment_id], load: [:flag_name]
-    publish :update, [:environment_id], load: [:flag_name]
+    publish :create, [:environment_id], load: [:flag_name, :flag_client_visible]
+    publish :update, [:environment_id], load: [:flag_name, :flag_client_visible]
   end
 
   multitenancy do
@@ -97,6 +97,7 @@ defmodule RailswitchBackend.Flags.FlagEnvironment do
 
   aggregates do
     first :flag_name, :flag, :name
+    first :flag_client_visible, :flag, :client_visible
   end
 
   identities do

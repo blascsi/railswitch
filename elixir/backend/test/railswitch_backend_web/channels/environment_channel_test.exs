@@ -25,11 +25,29 @@ defmodule RailswitchBackendWeb.EnvironmentChannelTest do
     %{user: user, org: org, project: project, environment: environment, socket: socket}
   end
 
-  defp create_flag!(ctx, name) do
-    Flags.create_flag!(%{name: name, project_id: ctx.project.id},
+  defp create_flag!(ctx, name, attrs \\ %{}) do
+    Flags.create_flag!(Map.merge(%{name: name, project_id: ctx.project.id}, attrs),
       tenant: ctx.org.id,
       actor: ctx.user
     )
+  end
+
+  defp join_as_client!(ctx) do
+    client_key =
+      generate(
+        FlagsGenerator.api_key(
+          tenant: ctx.org.id,
+          environment_id: ctx.environment.id,
+          type: :client
+        )
+      )
+
+    {:ok, socket} =
+      connect(SdkSocket, %{"api_key" => client_key.__metadata__.plaintext_api_key})
+
+    {:ok, reply, socket} = subscribe_and_join(socket, "environment")
+
+    {reply, socket}
   end
 
   defp flag_environment!(ctx, flag) do
@@ -187,6 +205,108 @@ defmodule RailswitchBackendWeb.EnvironmentChannelTest do
 
       assert_push "environment_deleted", %{}
       assert_receive {:DOWN, ^ref, :process, _pid, :shutdown}
+    end
+  end
+
+  describe "client keys" do
+    test "join replies with only the client-visible flags", ctx do
+      create_flag!(ctx, "checkout", %{client_visible: true})
+      create_flag!(ctx, "internal")
+
+      {%{flags: flags}, _socket} = join_as_client!(ctx)
+
+      assert Enum.map(flags, fn {name, _rules} -> to_string(name) end) == ["checkout"]
+    end
+
+    test "pushes flag_created for a visible flag", ctx do
+      join_as_client!(ctx)
+
+      create_flag!(ctx, "checkout", %{client_visible: true})
+
+      assert_push "flag_created", %{flag: name}
+      assert to_string(name) == "checkout"
+    end
+
+    test "does not push flag_created for a hidden flag", ctx do
+      join_as_client!(ctx)
+
+      create_flag!(ctx, "internal")
+
+      refute_push "flag_created", %{}
+    end
+
+    test "pushes flag_updated for a visible flag", ctx do
+      join_as_client!(ctx)
+      flag = create_flag!(ctx, "checkout", %{client_visible: true})
+
+      Flags.update_flag_environment!(
+        flag_environment!(ctx, flag),
+        %{rules: FlagsGenerator.disabled_rules()},
+        tenant: ctx.org.id,
+        actor: ctx.user
+      )
+
+      disabled_rules = FlagsGenerator.disabled_rules()
+      assert_push "flag_updated", %{flag: name, rules: ^disabled_rules}
+      assert to_string(name) == "checkout"
+    end
+
+    test "does not push flag_updated for a hidden flag", ctx do
+      join_as_client!(ctx)
+      flag = create_flag!(ctx, "internal")
+
+      Flags.update_flag_environment!(
+        flag_environment!(ctx, flag),
+        %{rules: FlagsGenerator.disabled_rules()},
+        tenant: ctx.org.id,
+        actor: ctx.user
+      )
+
+      refute_push "flag_updated", %{}
+    end
+
+    test "pushes flag_deleted for a visible flag", ctx do
+      join_as_client!(ctx)
+      flag = create_flag!(ctx, "checkout", %{client_visible: true})
+
+      Flags.delete_flag!(flag, tenant: ctx.org.id, actor: ctx.user)
+
+      assert_push "flag_deleted", %{flag: name}
+      assert to_string(name) == "checkout"
+    end
+
+    test "does not push flag_deleted for a hidden flag", ctx do
+      join_as_client!(ctx)
+      flag = create_flag!(ctx, "internal")
+
+      Flags.delete_flag!(flag, tenant: ctx.org.id, actor: ctx.user)
+
+      refute_push "flag_deleted", %{}
+    end
+
+    test "pushes only the visible flag's events when both change", ctx do
+      join_as_client!(ctx)
+
+      hidden = create_flag!(ctx, "internal")
+      visible = create_flag!(ctx, "checkout", %{client_visible: true})
+
+      for flag <- [hidden, visible] do
+        Flags.update_flag_environment!(
+          flag_environment!(ctx, flag),
+          %{rules: FlagsGenerator.disabled_rules()},
+          tenant: ctx.org.id,
+          actor: ctx.user
+        )
+
+        Flags.delete_flag!(flag, tenant: ctx.org.id, actor: ctx.user)
+      end
+
+      for event <- ["flag_created", "flag_updated", "flag_deleted"] do
+        assert_push ^event, %{flag: name}
+        assert to_string(name) == "checkout"
+      end
+
+      refute_push _event, %{}
     end
   end
 

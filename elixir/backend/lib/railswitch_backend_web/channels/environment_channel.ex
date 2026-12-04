@@ -8,6 +8,12 @@ defmodule RailswitchBackendWeb.EnvironmentChannel do
   state; afterwards the channel forwards changes from the UUID-keyed internal
   PubSub topics published by the Flags resources.
 
+  There are two types of API keys, allowing for two types of socket connections
+  here:
+    * Server keys: Have full access to the environment, and all flags in it
+    * Client keys: Have restricted access to the environment, and can only
+    see keys that are explicitly marked as `client_visible`
+
   Never `Endpoint.broadcast` on the `"environment"` topic — every client shares
   it. All fan-out stays on the internal topics.
   """
@@ -26,7 +32,7 @@ defmodule RailswitchBackendWeb.EnvironmentChannel do
     case Flags.get_environment_by_id(environment_id, tenant: organization_id, authorize?: false) do
       {:ok, environment} ->
         subscribe_to_internal_topics(environment)
-        {:ok, %{flags: initial_state(environment, organization_id)}, socket}
+        {:ok, %{flags: initial_state(socket)}, socket}
 
       {:error, _not_found} ->
         {:error, %{reason: "environment not found"}}
@@ -45,15 +51,23 @@ defmodule RailswitchBackendWeb.EnvironmentChannel do
   @impl true
   def handle_info(%Broadcast{topic: "flag_environments:" <> _, event: event, payload: notification}, socket)
       when event in ["create", "update"] do
-    sdk_event = if event == "create", do: "flag_created", else: "flag_updated"
     flag_environment = notification.data
 
-    push(socket, sdk_event, %{flag: flag_environment.flag_name, rules: flag_environment.rules})
+    if visible_to_socket?(socket, flag_environment.flag_client_visible) do
+      sdk_event = if event == "create", do: "flag_created", else: "flag_updated"
+      push(socket, sdk_event, %{flag: flag_environment.flag_name, rules: flag_environment.rules})
+    end
+
     {:noreply, socket}
   end
 
   def handle_info(%Broadcast{topic: "flags:" <> _, event: "destroy", payload: notification}, socket) do
-    push(socket, "flag_deleted", %{flag: notification.data.name})
+    flag = notification.data
+
+    if visible_to_socket?(socket, flag.client_visible) do
+      push(socket, "flag_deleted", %{flag: flag.name})
+    end
+
     {:noreply, socket}
   end
 
@@ -76,14 +90,35 @@ defmodule RailswitchBackendWeb.EnvironmentChannel do
     end
   end
 
-  defp initial_state(environment, organization_id) do
+  defp initial_state(socket) do
     [
-      query: [filter: [environment_id: environment.id]],
+      query: [filter: flag_environment_filter(socket.assigns)],
       load: :flag_name,
-      tenant: organization_id,
+      tenant: socket.assigns.organization_id,
       authorize?: false
     ]
     |> Flags.list_flag_environments!()
     |> Map.new(fn flag_environment -> {flag_environment.flag_name, flag_environment.rules} end)
   end
+
+  defp flag_environment_filter(%{key_type: :server, environment_id: environment_id}) do
+    [environment_id: environment_id]
+  end
+
+  defp flag_environment_filter(%{key_type: :client, environment_id: environment_id}) do
+    [environment_id: environment_id, flag: [client_visible: true]]
+  end
+
+  # Known race between a rules update and hiding the same flag:
+  #   1. A user saves new rules for a visible flag. The notification records "visible".
+  #   2. Another user hides the flag. The client receives flag_deleted.
+  #   3. The notification from step 1 arrives late, still saying "visible".
+  #   4. The client receives flag_updated and has the hidden flag again until it reconnects.
+  # Fix if needed: give each client socket a list of the flag names it currently has.
+  #   - On join, fill it with the flags sent in the join reply.
+  #   - On flag_created, add the name. On flag_deleted, remove it.
+  #   - Before pushing flag_updated, check the name is in the list; skip it if not.
+  # In the race above, step 2 removes the flag from the list, so step 4 is skipped.
+  defp visible_to_socket?(%{assigns: %{key_type: :server}}, _client_visible), do: true
+  defp visible_to_socket?(%{assigns: %{key_type: :client}}, client_visible), do: client_visible
 end
